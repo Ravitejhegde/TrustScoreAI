@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrustScoreAI: an image authenticity check that explains its score</title>
+<meta name="description" content="TrustScoreAI runs ten transparent checks on an uploaded image, returns a 0 to 100 trust score with the reasons behind it, and produces a PDF report. FastAPI, React, OpenCV.">
+<meta name="theme-color" content="#070b18">
+<meta property="og:title" content="TrustScoreAI: an image authenticity check that explains its score">
+<meta property="og:description" content="TrustScoreAI runs ten transparent checks on an uploaded image, returns a 0 to 100 trust score with the reasons behind it, and produces a PDF report. FastAPI, React, OpenCV.">
+<meta property="og:type" content="website">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f83ff'/%3E%3Ctext x='16' y='22.5' font-family='Arial' font-weight='700' font-size='18' text-anchor='middle' fill='%2306122e'%3ET%3C/text%3E%3C/svg%3E">
+<style>
+:root{--acc-text:#8fb0ff;--bg:#0a0f1e;--fg:#e8ecf6;--mut:#9aa7c0;--card:#111a2e;--line:#223152;--acc:#4f83ff;--acc-ink:#06122e;--acc-soft:#14213e;--hero-bg:#070b18;--hero-fg:#ffffff;--hero-mut:#a6b3cf;--code-bg:#060a15;--code-fg:#d3def5;--sh:none;--display:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--body:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}img{max-width:100%;display:block}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:6px}
+code{font:0.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--acc-soft);padding:.12em .4em;border-radius:6px}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--hero-bg);color:var(--hero-fg);border-bottom:1px solid rgba(255,255,255,.08)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:58px;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:18px;text-decoration:none;letter-spacing:-.01em}
+.brand i{width:28px;height:28px;border-radius:8px;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font:700 15px/1 var(--body);font-style:normal}
+.top nav{display:flex;gap:4px;align-items:center}
+.top nav a{font-size:14px;text-decoration:none;color:var(--hero-mut);padding:8px 12px;border-radius:8px}
+.top nav a:hover{color:var(--hero-fg);background:rgba(255,255,255,.08)}
+.top nav a.cta{background:var(--acc);color:var(--acc-ink);font-weight:600;margin-left:6px}
+.top nav a.cta:hover{filter:brightness(1.06);background:var(--acc)}
+@media(max-width:680px){.top nav a:not(.cta){display:none}}
+/* hero */
+.hero{background:var(--hero-bg);color:var(--hero-fg);padding:68px 0 0;overflow:hidden;position:relative}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:1px;background:rgba(255,255,255,.08)}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.02em;color:var(--hero-mut);margin-bottom:18px}
+.eyebrow::before{content:"";width:26px;height:2px;background:var(--acc);border-radius:2px}
+.hero h1{font:800 clamp(36px,6.2vw,66px)/1.04 var(--display);letter-spacing:-.02em;word-spacing:.08em;margin:0 0 20px;max-width:880px;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--acc)}
+.lede{font-size:clamp(17px,2.2vw,20px);color:var(--hero-mut);max-width:700px;margin:0 0 30px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:46px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid rgba(255,255,255,.25);color:var(--hero-fg);transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.p:hover{filter:brightness(1.06)}
+.stage{margin-top:6px;transform:translateY(1px)}
+.frame{background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -8px 60px rgba(0,0,0,.28);overflow:hidden;max-width:980px;margin:0 auto}
+.frame .bar{display:flex;align-items:center;gap:7px;padding:11px 16px;background:var(--acc-soft);border-bottom:1px solid var(--line)}
+.frame .bar b{width:10px;height:10px;border-radius:50%;background:var(--line);display:block}
+.frame .bar span{margin-left:10px;font-size:12px;color:var(--mut);font-family:ui-monospace,Menlo,Consolas,monospace}
+.frame img,.frame svg{width:100%;height:auto;display:block}
+.frame.crop{max-height:520px}
+.frame.scroll{overflow-x:auto}.frame.scroll svg{min-width:640px}
+.frame.crop img{object-fit:cover;object-position:top}
+/* stats */
+.stats{background:var(--card);border-bottom:1px solid var(--line)}
+.stats .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 28px;padding-top:30px;padding-bottom:30px}
+.stats b{display:block;font:800 clamp(26px,4vw,38px)/1.1 var(--display);letter-spacing:-.02em;color:var(--fg)}
+.stats span{font-size:13.5px;color:var(--mut)}
+/* sections */
+section{padding:72px 0 8px}
+section:last-of-type{padding-bottom:72px}
+.kick{font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--acc-text,#8fb0ff);margin:0 0 10px}
+h2{font:800 clamp(26px,4vw,38px)/1.12 var(--display);letter-spacing:-.012em;word-spacing:.07em;margin:0 0 12px;text-wrap:balance}
+.intro{color:var(--mut);max-width:680px;margin:0 0 34px;font-size:17px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 20px;box-shadow:var(--sh)}
+.card h3{font:700 17px/1.3 var(--display);margin:0 0 6px;letter-spacing:-.005em}
+.card p{margin:0;color:var(--mut);font-size:15px}
+.card .ic{width:36px;height:36px;border-radius:10px;background:var(--acc-soft);color:var(--acc-text,#8fb0ff);display:grid;place-items:center;margin-bottom:14px;font:700 15px/1 var(--body)}
+.steps{counter-reset:s;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
+.steps li{list-style:none;counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;position:relative}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-weight:700;font-size:14px;margin-bottom:12px}
+.steps h3{font:700 16px/1.3 var(--display);margin:0 0 4px}.steps p{margin:0;color:var(--mut);font-size:14.5px}
+ul.steps{padding:0;margin:0}
+.gallery{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.gallery figure{margin:0}.gallery .wide{grid-column:1/-1}
+.gallery .shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);box-shadow:var(--sh)}
+.gallery img{width:100%;height:auto}
+.gallery figcaption{font-size:14px;color:var(--mut);margin-top:10px}
+.gallery .tall img{max-height:620px;object-fit:cover;object-position:top}
+@media(max-width:700px){.gallery{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips span{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.chips span b{font-weight:600}.chips span small{color:var(--mut);font-size:12.5px;margin-left:6px}
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:14px;padding:20px 22px;overflow:auto;font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0;border:1px solid rgba(255,255,255,.06)}
+pre code{background:none;padding:0;font:inherit;color:inherit;border-radius:0}
+pre .c{opacity:.55}
+.two{display:grid;gap:28px;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
+.two>div{min-width:0}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.limits{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:14px;padding:6px 24px}
+.limits li{margin:14px 0;color:var(--mut);font-size:15px}.limits li b{color:var(--fg)}
+.limits ul{margin:0;padding-left:18px}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sh)}
+.diagram{overflow-x:auto}
+.diagram svg{width:100%;min-width:720px;height:auto;display:block}
+.cta-band{margin-top:72px;background:var(--hero-bg);color:var(--hero-fg);padding:56px 0}
+.cta-band .wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
+.cta-band code{background:rgba(255,255,255,.14);color:inherit}
+.cta-band h2{margin:0 0 6px;font-size:clamp(24px,3.4vw,32px)}.cta-band p{margin:0;color:var(--hero-mut)}
+.cta-band .btns{margin:0}
+footer{padding:26px 0 40px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:space-between}
+footer span:last-child{display:flex;flex-wrap:wrap;gap:6px 20px}
+footer a{color:var(--mut)}footer a:hover{color:var(--fg)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tbl th,.tbl td{padding:11px 14px;text-align:right;border-bottom:1px solid var(--line)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{color:var(--mut);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+.tbl tr:last-child td{border-bottom:0}.tbl tr.tot td{font-weight:700}
+.dg .b{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.dg .a{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1.5}
+.dg .s{fill:var(--acc);stroke:none}
+.dg .t{fill:var(--fg);font:700 15px var(--body)}.dg .m{fill:var(--mut);font:13px var(--body)}
+.dg .si{fill:var(--acc-ink);font:700 15px var(--body)}.dg .sm{fill:var(--acc-ink);opacity:.85;font:13px var(--body)}
+.dg .l{stroke:var(--mut);stroke-width:1.6;fill:none;opacity:.75}.dg .h{fill:var(--mut);opacity:.75}
+.dg .lab{fill:var(--mut);font:12px var(--body);text-anchor:middle}
+
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="#top"><i aria-hidden="true">T</i>TrustScoreAI</a><nav aria-label="Page"><a href="#checks">The checks</a><a href="#score">The score</a><a href="#screens">Screens</a><a href="#limits">Limits</a><a class="cta" href="https://github.com/Ravitejhegde/TrustScoreAI">View code</a></nav></div></header>
+<main id="top">
+<div class="hero"><div class="wrap">
+<div class="eyebrow">Computer vision  ·  FastAPI  ·  React  ·  OpenCV</div>
+<h1>A trust score for any image, with <em>the reasons</em> shown.</h1>
+<p class="lede">Upload an image and TrustScoreAI runs ten simple, readable checks on it: file format, metadata, compression, noise, lighting, repeated patterns, texture, background and faces. You get a score from 0 to 100, a risk level and the exact reasons, plus a PDF report you can download.</p>
+<div class="btns"><a class="btn p" href="#score">See how the score is built</a><a class="btn" href="https://github.com/Ravitejhegde/TrustScoreAI">Browse the code</a></div>
+<div class="stage"><div class="frame"><div class="bar"><b></b><b></b><b></b><span>localhost:5173</span></div><img src="assets/app-hero.jpg" alt="TrustScoreAI result for a picture of a puppy: trust score 30 out of 100, risk level Suspicious, with the reasons Format mismatch, High ELA score, Background anomaly and Anatomy inconsistency." width="820" height="770"></div></div>
+</div></div>
+<div class="stats"><div class="wrap"><div><b>10</b><span>checks run per image</span></div><div><b>7</b><span>of them change the score</span></div><div><b>14</b><span>automated tests</span></div><div><b>PDF</b><span>report, one click</span></div></div></div>
+<section id="checks"><div class="wrap"><p class="kick">What it looks at</p><h2>Ten checks run, seven count toward the score</h2><p class="intro">Every check is a short function you can read in a minute, so the score comes with its reasons. Metadata, noise and the heuristic roll-up are computed on every image but do not change the score yet.</p><div class="grid"><div class="card"><div class="ic" aria-hidden="true">▤</div><h3>File format and metadata</h3><p>Does the extension match the real format, and is the size and resolution in range? Also reads the EXIF tags for camera, software and GPS. The format check counts toward the score; the EXIF read is recorded only.</p></div><div class="card"><div class="ic" aria-hidden="true">◧</div><h3>Error level analysis</h3><p>Re-saves the image as JPEG at quality 90 and measures the biggest pixel difference. Edited regions often compress differently.</p></div><div class="card"><div class="ic" aria-hidden="true">∿</div><h3>Noise and texture</h3><p>Standard deviation of grey levels (computed, not scored yet) and the variance of the Laplacian, which flags over-smooth surfaces and does count.</p></div><div class="card"><div class="ic" aria-hidden="true">☼</div><h3>Lighting and background</h3><p>Brightness and contrast of the whole image, and the density of Canny edges in the background.</p></div><div class="card"><div class="ic" aria-hidden="true">⧉</div><h3>Repeated patterns</h3><p>Matches ORB feature points against themselves to spot duplicated regions, as left by copy and paste edits.</p></div><div class="card"><div class="ic" aria-hidden="true">☺</div><h3>Faces</h3><p>A Haar-cascade face detector counts faces. No face, or an unusual number of faces, adds suspicion.</p></div></div></div></section><section id="score"><div class="wrap"><p class="kick">The score</p><h2>It starts at 100 and loses points for each flag</h2><p class="intro">The rules are plain arithmetic, so you can see exactly why an image scored what it did.</p><div class="tblwrap"><table class="tbl"><thead><tr><th>Check</th><th>Triggers when</th><th>Points taken off</th></tr></thead><tbody><tr><td>Format</td><td>the file extension does not match the real image format</td><td>20</td></tr><tr><td>Error level (ELA)</td><td>the largest re-compression difference is above 40</td><td>30</td></tr><tr><td>Lighting</td><td>very bright, very dark or low contrast</td><td>10</td></tr><tr><td>Repeated patterns</td><td>more than 10 duplicate feature matches</td><td>10</td></tr><tr><td>Texture</td><td>an over-smooth surface (low Laplacian variance)</td><td>10</td></tr><tr><td>Background</td><td>unusually smooth or unusually busy edges</td><td>10</td></tr><tr><td>Faces</td><td>no face found, or more than three</td><td>10</td></tr><tr class="tot"><td>Risk level</td><td>80 and above is Safe · 50 to 79 is Uncertain · below 50 is Suspicious</td><td></td></tr></tbody></table></div></div></section><section id="screens"><div class="wrap"><p class="kick">Screens</p><h2>What you see</h2><p class="intro">A real run of the app on a sample image. That file is named <code>.jpeg</code> but is actually a PNG, which is exactly what the format check is for.</p><div class="gallery"><figure class=""><div class="shot"><img src="assets/app-result.jpg" alt="TrustScoreAI result screen with a red score ring showing 30 out of 100 and the label Suspicious." width="1280" height="1314" loading="lazy"></div><figcaption><strong>The result.</strong> A score ring that changes colour with the risk level, the reasons as chips, and the detailed indicators below.</figcaption></figure><figure class=""><div class="shot"><img src="assets/report.png" alt="The first page of the downloadable PDF report: title, date, trust score, risk level, reasons, indicators and a disclaimer." width="540" height="360" loading="lazy"></div><figcaption><strong>The PDF report.</strong> The same result as a one-page report, generated with ReportLab.</figcaption></figure></div></div></section><section id="built"><div class="wrap"><p class="kick">Engineering</p><h2>How it is built</h2><div class="diagram"><svg class="dg" viewBox="0 0 980 280" role="img" aria-label="The React app sends an image to the FastAPI service, which runs ten checks and returns a trust score." xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="h"/></marker></defs><path class="l" d="M230,135 L290,135" marker-end="url(#ah)"/><text class="lab" x="260.0" y="129.0">image</text><path class="l" d="M520,135 L590,135" marker-end="url(#ah)"/><path class="l" d="M820,135 L870,135" marker-end="url(#ah)"/><rect class="b" x="20" y="90" width="210" height="90" rx="12"/><text class="t" x="125.0" y="131.0" text-anchor="middle">React 19 + Vite</text><text class="m" x="125.0" y="151.0" text-anchor="middle">upload, preview, history</text><rect class="s" x="290" y="90" width="230" height="90" rx="12"/><text class="si" x="405.0" y="131.0" text-anchor="middle">FastAPI</text><text class="sm" x="405.0" y="151.0" text-anchor="middle">POST /analyze · /download-report</text><rect class="a" x="590" y="20" width="230" height="240" rx="12"/><text class="t" x="705.0" y="145.0" text-anchor="middle"></text><rect class="s" x="870" y="90" width="100" height="90" rx="12"/><text class="si" x="920.0" y="131.0" text-anchor="middle">Score</text><text class="sm" x="920.0" y="151.0" text-anchor="middle">0 to 100</text><text class="t" x="705" y="50" text-anchor="middle">Ten checks</text><text class="m" x="705" y="82.0" text-anchor="middle">File format and size</text><text class="m" x="705" y="99.5" text-anchor="middle">EXIF metadata</text><text class="m" x="705" y="117.0" text-anchor="middle">Error level (ELA)</text><text class="m" x="705" y="134.5" text-anchor="middle">Noise</text><text class="m" x="705" y="152.0" text-anchor="middle">Lighting</text><text class="m" x="705" y="169.5" text-anchor="middle">Repeated patterns</text><text class="m" x="705" y="187.0" text-anchor="middle">Texture</text><text class="m" x="705" y="204.5" text-anchor="middle">Background edges</text><text class="m" x="705" y="222.0" text-anchor="middle">Face count</text><text class="m" x="705" y="239.5" text-anchor="middle">Heuristic AI probability</text></svg></div><div style="margin-top:22px"><div class="grid"><div class="card"><h3>Backend</h3><p>FastAPI with two endpoints. Each upload is saved under a random name, analysed and deleted straight away, even if the analysis fails.</p></div><div class="card"><h3>Frontend</h3><p>React 19 and Vite with Axios. Score ring, reason chips and a session history of past results.</p></div><div class="card"><h3>Tested</h3><p>14 pytest tests cover the API end to end on sample images, each engine on synthetic images, and the scoring maths. GitHub Actions also lints and builds the frontend.</p></div></div></div></div></section><section id="limits"><div class="wrap"><p class="kick">Be honest about it</p><h2>What this is, and is not</h2><div class="two"><div><div class="limits"><ul><li><b>It is a screening aid.</b> The checks are simple image statistics and rules, not a trained classifier. A low score is a reason to look closer, not proof that an image is fake.</li><li><b>Some flags are crude.</b> The face check adds suspicion to any picture with no face, including ordinary landscapes and pets.</li><li><b>Not every check counts yet.</b> The EXIF read, the noise measure and the 0 to 100 heuristic roll-up are computed but left out of the final score and the API response.</li><li><b>Thresholds are hand-set.</b> They have not been tuned on a labelled dataset yet. That is the obvious next step, and the reason a second version exists.</li></ul></div></div><div><pre><code>git clone https://github.com/Ravitejhegde/TrustScoreAI
+cd TrustScoreAI/backend
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --port 8000
+
+<span class="c"># in a second terminal</span>
+cd ../frontend
+npm ci &amp;&amp; npm run dev
+<span class="c"># open http://localhost:5173</span></code></pre></div></div></div></section>
+<div class="cta-band"><div class="wrap"><div><h2>See how the second version goes further</h2><p>TrustScoreAI v2 adds frequency, pixel and spatial analysis, a confidence engine and a database.</p></div><div class="btns"><a class="btn p" href="https://github.com/Ravitejhegde/TrustScoreAI">Open the repository</a><a class="btn" href="https://github.com/Ravitejhegde/TrustScoreAI-version2">TrustScoreAI v2</a></div></div></div>
+</main>
+<footer><div class="wrap"><span>Built by <a href="https://ravitejhegde.github.io/">Ravitej Hegde</a>.</span><span><a href="https://github.com/Ravitejhegde">GitHub</a><a href="https://ravitejhegde.github.io/">Portfolio</a><a href="https://www.linkedin.com/in/ravitej-hegde-b00562283/">LinkedIn</a></span></div></footer>
+</body>
+</html>

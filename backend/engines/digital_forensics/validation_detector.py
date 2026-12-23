@@ -72,9 +72,10 @@ def validate_image(image_path):
 
     )
 
+    # "jpg" and "jpeg" are the same format (PIL reports JPEG for both)
     result["format_match"] = (
 
-        extension == actual_format
+        extension.replace("jpg", "jpeg") == actual_format
 
     )
 

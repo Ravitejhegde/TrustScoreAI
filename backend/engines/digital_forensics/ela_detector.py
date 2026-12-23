@@ -1,61 +1,25 @@
-from PIL import Image
-from PIL import ImageChops
+import io
 
-import os
-import uuid
+from PIL import Image, ImageChops
+
 
 def analyze_ela(image_path):
+    """Error level analysis.
 
-    temp_path = "temp_ela.jpg"
+    Re-saves the image as JPEG at quality 90 (in memory) and returns the largest
+    per-channel difference between the original and the re-saved copy.
+    """
+    with Image.open(image_path) as source:
+        original = source.convert("RGB")
 
-    original = Image.open(
+    buffer = io.BytesIO()
+    original.save(buffer, "JPEG", quality=90)
+    buffer.seek(0)
 
-        image_path
+    with Image.open(buffer) as resaved:
+        compressed = resaved.convert("RGB")
 
-    )
+    ela_image = ImageChops.difference(original, compressed)
+    max_difference = max(high for _low, high in ela_image.getextrema())
 
-    original.save(
-
-        temp_path,
-
-        "JPEG",
-
-        quality=90
-
-    )
-
-    compressed = Image.open(
-
-        temp_path
-
-    )
-
-    ela_image = ImageChops.difference(
-
-        original.convert("RGB"),
-
-        compressed.convert("RGB")
-
-    )
-
-    extrema = ela_image.getextrema()
-
-    max_difference = max(
-
-        value[1]
-
-        for value in extrema
-
-    )
-
-    os.remove(
-
-        temp_path
-
-    )
-
-    return {
-
-        "ela_score": max_difference
-
-    }
+    return {"ela_score": max_difference}

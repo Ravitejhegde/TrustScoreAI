@@ -1,15 +1,18 @@
-venv/
-
+# Python
 __pycache__/
-
 *.pyc
+.venv/
+venv/
+.pytest_cache/
 
-uploads/
+# Runtime files
+backend/uploads/
+report_*.pdf
 
+# Node
 node_modules/
-
 dist/
 
+# Local settings
 .env
-
 .DS_Store
